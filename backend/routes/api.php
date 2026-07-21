@@ -17,6 +17,7 @@ Route::middleware('auth:sanctum')->group(function () {
         return $request->user();
     });
 
+    Route::get('books/{book}/equivalents', [BookController::class, 'equivalents']);
     Route::apiResource('books', BookController::class);
 
     Route::post('/logout', [AuthController::class, 'logout']);

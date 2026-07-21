@@ -75,6 +75,20 @@ class BookController extends Controller
     }
 
     /**
+     * List books with titles semantically similar to the given book.
+     */
+    public function equivalents(Book $book): JsonResponse
+    {
+        $books = Book::query()->similarTo($book)->get();
+
+        return response()->json($books->map(fn (Book $equivalent) => [
+            'id' => $equivalent->id,
+            'titulo' => $equivalent->title,
+            'similarity_score' => round((float) $equivalent->similarity_score, 2),
+        ])->values());
+    }
+
+    /**
      * @return array{titulo: string, numero_paginas: int, indices?: array}
      */
     private function validateBook(Request $request): array

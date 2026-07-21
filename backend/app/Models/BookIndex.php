@@ -10,6 +10,15 @@ use Illuminate\Database\Eloquent\Relations\HasMany;
 #[Fillable(['book_id', 'parent_id', 'title', 'page'])]
 class BookIndex extends Model
 {
+    protected static function booted(): void
+    {
+        static::saving(function (BookIndex $index): void {
+            if ($index->isDirty('title')) {
+                $index->normalized_title = Book::normalizeTitle($index->title);
+            }
+        });
+    }
+
     public function book(): BelongsTo
     {
         return $this->belongsTo(Book::class);

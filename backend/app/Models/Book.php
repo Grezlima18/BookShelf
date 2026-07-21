@@ -2,8 +2,10 @@
 
 namespace App\Models;
 
+use Database\Factories\BookFactory;
 use Illuminate\Database\Eloquent\Attributes\Fillable;
 use Illuminate\Database\Eloquent\Builder;
+use Illuminate\Database\Eloquent\Factories\HasFactory;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
 use Illuminate\Database\Eloquent\Relations\HasMany;
@@ -12,6 +14,9 @@ use Illuminate\Support\Str;
 #[Fillable(['title', 'pages', 'user_id'])]
 class Book extends Model
 {
+    /** @use HasFactory<BookFactory> */
+    use HasFactory;
+
     public const SIMILARITY_THRESHOLD = 0.4;
 
     public const SIMILARITY_LIMIT = 15;

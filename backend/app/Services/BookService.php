@@ -77,23 +77,31 @@ class BookService
         $query
             ->when(
                 $filters['titulo'] ?? null,
-                fn (Builder $q, string $titulo) => $this->whereTitleLike($q, 'title', $titulo)
+                fn (Builder $q, string $titulo) => $this->whereNormalizedTitleMatches($q, $titulo)
             )
             ->when(
                 $filters['titulo_do_indice'] ?? null,
                 fn (Builder $q, string $titulo) => $q->whereHas(
                     'allIndexes',
-                    fn (Builder $q) => $this->whereTitleLike($q, 'title', $titulo)
+                    fn (Builder $q) => $this->whereNormalizedTitleMatches($q, $titulo)
                 )
             );
     }
 
-    private function whereTitleLike(Builder $query, string $column, string $value): Builder
+    private function whereNormalizedTitleMatches(Builder $query, string $titulo): Builder
     {
-        return $query->whereRaw(
-            "LOWER({$column}) LIKE ?",
-            ['%'.mb_strtolower($value).'%']
-        );
+        $normalized = Book::normalizeTitle($titulo);
+
+        return $query->where(function (Builder $q) use ($normalized): void {
+            $q->where('normalized_title', 'like', '%'.$normalized.'%')
+                ->orWhere(function (Builder $q) use ($normalized): void {
+                    $q->whereRaw('normalized_title % ?', [$normalized])
+                        ->whereRaw('similarity(normalized_title, ?) >= ?', [
+                            $normalized,
+                            Book::SIMILARITY_THRESHOLD,
+                        ]);
+                });
+        });
     }
 
     /**
@@ -140,11 +148,18 @@ class BookService
     private function allowedIndexIds(Collection $allIndexes, string $titulo): array
     {
         $byId = $allIndexes->keyBy('id');
-        $titulo = mb_strtolower($titulo);
+        $normalizedFilter = Book::normalizeTitle($titulo);
         $allowed = [];
 
         foreach ($allIndexes as $index) {
-            if (! str_contains(mb_strtolower($index->title), $titulo)) {
+            $normalizedIndex = $index->normalized_title !== ''
+                ? $index->normalized_title
+                : Book::normalizeTitle($index->title);
+
+            if (
+                ! str_contains($normalizedIndex, $normalizedFilter)
+                && ! $this->normalizedTitlesAreSimilar($normalizedIndex, $normalizedFilter)
+            ) {
                 continue;
             }
 
@@ -158,6 +173,17 @@ class BookService
         }
 
         return $allowed;
+    }
+
+    private function normalizedTitlesAreSimilar(string $left, string $right): bool
+    {
+        if ($left === '' || $right === '') {
+            return false;
+        }
+
+        similar_text($left, $right, $percent);
+
+        return ($percent / 100) >= Book::SIMILARITY_THRESHOLD;
     }
 
     /**
